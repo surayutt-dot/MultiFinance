@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instructor Dashboard - Boba Cafe Multiplayer Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .submission-progress-bar {
+      width: 100%;
+      height: 14px;
+      background: var(--bg-dark);
+      border-radius: 9999px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      margin: 0.75rem 0 1.25rem 0;
+    }
+    .submission-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--asset-green), var(--accent-teal));
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+    .team-status-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      padding: 0.85rem 0.75rem;
+      border-radius: var(--radius-md);
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+    .team-status-card.ready {
+      border-color: var(--asset-green);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .teams-compact-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.75rem;
+    }
+    .local-warning-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--warning, #f59e0b);
+      color: var(--text-main);
+      padding: 0.85rem 1.1rem;
+      border-radius: var(--radius-md);
+      margin-bottom: 1.25rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .leaderboard-scroll {
+      overflow-x: auto;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .leaderboard-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-card, #1e293b);
+      z-index: 2;
+    }
+  </style>
+</head>
+<body>
+  <!-- Instructor Header / Control Bar -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">🎓</div>
+      <div>
+        <span class="brand-title">Executive Simulator (Multiplayer)</span>
+        <span class="brand-sub">ระบบควบคุมอาจารย์ผู้สอน (Instructor Dashboard Projector View)</span>
+      </div>
+    </div>
+    <div class="nav-badges">
+      <span id="badgeConnection" class="badge badge-warning" style="font-size: 0.9rem; padding: 0.45rem 0.85rem;">
+        ⏳ กำลังเชื่อมต่อ...
+      </span>
+      <span id="badgeRoomCode" class="badge badge-primary" style="font-size: 1.1rem; padding: 0.5rem 1rem;">
+        รหัสห้อง: <strong id="roomCodeDisplay">----</strong>
+      </span>
+      <span id="badgeCurrentMonth" class="badge badge-teal" style="font-size: 1.1rem; padding: 0.5rem 1rem;">เดือนที่ 1 / 6</span>
+      <span id="badgeRoomStatus" class="badge badge-warning" style="font-size: 1.1rem; padding: 0.5rem 1rem;">สถานะ: LOBBY</span>
+    </div>
+  </header>
+
+  <!-- Main Dashboard Container -->
+  <main class="app-container">
+
+    <!-- Warning banner if Firebase Config is empty -->
+    <div id="localModeBanner" class="local-warning-banner">
+      ⚠️ <strong>โหมดทดสอบในเครื่อง (Local Mode):</strong> ยังไม่ได้ใส่ค่า Firebase ในไฟล์ <code>js/firebaseConfig.js</code> — ตอนนี้จะเล่นได้เฉพาะบนเบราว์เซอร์เครื่องเดียวกันเท่านั้น หากต้องการให้นิสิต 30+ กลุ่มเล่นจากมือถือได้ กรุณาใส่ค่า Firebase Config ตามคู่มือใน <code>README.md</code>
+    </div>
+
+    <!-- Control Panel & Status -->
+    <div class="phase-card" style="margin-bottom: 1.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h2 style="font-size: 1.5rem; color: var(--text-main); margin-bottom: 0.25rem;">
+            🎛️ แผงควบคุมการแข่งขันในห้องเรียน (Instructor Control Center)
+          </h2>
+          <p style="color: var(--text-muted); font-size: 0.95rem;">
+            จำนวนทีมนิสิตเข้าร่วมห้องแข่งขันขณะนี้: <strong id="joinedTeamCount" style="color: var(--asset-green); font-size: 1.15rem;">0 ทีม</strong>
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+          <button id="btnCreateRoom" class="btn btn-outline">
+            🔑 สร้างห้องใหม่
+          </button>
+          <button id="btnRefreshCloud" class="btn btn-outline">
+            🔄 อัปเดตข้อมูล
+          </button>
+          <button id="btnAdvancePhase" class="btn btn-primary btn-lg" style="display: none;">
+            ⚡ เริ่มเปิดรับการตั้งทุน & สินทรัพย์
+          </button>
+          <button id="btnRunRound" class="btn btn-warning btn-lg" style="display: none;">
+            📊 ประมวลผลและเปิดเผยผลการแข่ง
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Decision Submission Progress (Shown during MONTHLY_DECISION phase) -->
+    <div id="submissionProgressSection" class="phase-card" style="display: none;">
+      <div class="phase-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <h2 style="color: var(--asset-green);"><span id="decisionPhaseTitle">🕹️ รอบการวางแผนประจำเดือน</span></h2>
+          <p>สถานะการส่งคำสั่งของแต่ละกลุ่มเรียลไทม์ (กดประมวลผลเมื่อนิสิตส่งคำสั่งครบทุกทีม)</p>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">
+            ส่งคำสั่งแล้ว <span id="readyCount" style="color: var(--asset-green);">0</span> / <span id="totalTeamCount">0</span> ทีม
+          </div>
+          <span id="submissionPctBadge" class="badge badge-warning">0% ส่งเรียบร้อย</span>
+        </div>
+      </div>
+
+      <div class="submission-progress-bar">
+        <div id="submissionProgressFill" class="submission-progress-fill"></div>
+      </div>
+
+      <div id="joinedTeamsGrid" class="teams-compact-grid" style="margin-top: 1rem;">
+        <div style="color: var(--text-muted); font-style: italic;">ยังไม่มีทีมนิสิตเข้าร่วมห้อง...</div>
+      </div>
+    </div>
+
+    <!-- Active Teams Grid (LOBBY & ASSET_SETUP phase) -->
+    <div id="setupLobbySection" class="phase-card">
+      <div class="phase-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <h2><span>👥</span> รายชื่อทีมนิสิตในห้องเรียน (Joined Teams)</h2>
+          <p>ให้นิสิตเปิดเว็บเข้าเล่นบนมือถือและพิมพ์รหัสห้อง <strong id="codePrompt" style="font-size: 1.15rem; color: var(--accent-teal);">----</strong> เพื่อเข้าร่วมการแข่งขัน</p>
+        </div>
+        <div id="assetReadySummary" style="display: none; font-weight: 700; color: var(--asset-green);">
+          ตั้งสินทรัพย์แล้ว <span id="assetReadyCount">0</span> / <span id="assetTotalCount">0</span> ทีม
+        </div>
+      </div>
+      <div id="lobbyTeamsGrid" class="teams-compact-grid" style="margin-bottom: 1rem;">
+        <div style="color: var(--text-muted); font-style: italic;">ยังไม่มีทีมนิสิตเข้าร่วมห้อง...</div>
+      </div>
+    </div>
+
+    <!-- Market Shock Banner -->
+    <div id="marketEventBanner" class="event-banner" style="display: none;">
+      <div class="event-icon">📢</div>
+      <div class="event-details">
+        <h4 id="eventTitle">🎉 Grand Opening ตลาดเปิดวันแรก!</h4>
+        <p id="eventDesc">กระแสตอบรับวันเปิดตลาดคึกคัก ลูกค้าและนักศึกษาแวะมาอุดหนุนหน้าร้านจำนวนมาก!</p>
+      </div>
+    </div>
+
+    <!-- Live Leaderboard Table (Revealed during ROUND_RESULT & FINAL_DEBRIEF phase) -->
+    <div id="leaderboardSection" class="phase-card" style="display: none;">
+      <div class="phase-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <h2 id="leaderboardHeading"><span>🏆</span> ตารางจัดอันดับการแข่งขันเรียลไทม์ (Live Leaderboard)</h2>
+          <p>จัดอันดับตามความมั่งคั่งสุทธิ (Net Worth / Total Equity) และประสิทธิภาพการใช้ทุน (ROE %)</p>
+        </div>
+        <button id="btnNextMonth" class="btn btn-primary btn-lg" style="display: none;">
+          ➔ เปิดรอบตัดสินใจเดือนถัดไป
+        </button>
+      </div>
+
+      <div class="leaderboard-scroll">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>อันดับ</th>
+              <th>ชื่อทีม / ร้าน</th>
+              <th>เงินสดคงเหลือ (Cash)</th>
+              <th>มูลค่าทุนสุทธิ (Net Worth)</th>
+              <th>เติบโต (Growth)</th>
+              <th>ROE (%)</th>
+              <th>รายได้เดือนล่าสุด</th>
+              <th>กำไรสุทธิเดือนล่าสุด</th>
+              <th>ยอดหนี้คงเหลือ</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <p>Fresh Brew & Boba Business Simulator - Mode Multiplayer Executive Competition</p>
+  </footer>
+
+  <!-- Firebase SDK (v10 Compat for Static Hosting / GitHub Pages / Netlify) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="js/firebaseConfig.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/realtimeManager.js"></script>
+  <script src="js/marketEngine.js"></script>
+  <script>
+    const escapeHtml = (str) =>
+      String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const realtime = new RealtimeManager();
+
+      // Connection status badge
+      const badgeConn = document.getElementById('badgeConnection');
+      const localBanner = document.getElementById('localModeBanner');
+      realtime.onConnectionChange((status) => {
+        if (status === 'connected') {
+          badgeConn.className = 'badge badge-success';
+          badgeConn.innerText = '🟢 Firebase ออนไลน์';
+          localBanner.style.display = 'none';
+        } else if (status === 'reconnecting' || status === 'connecting') {
+          badgeConn.className = 'badge badge-warning';
+          badgeConn.innerText = '🟡 กำลังเชื่อมต่อ Firebase...';
+          localBanner.style.display = 'none';
+        } else {
+          badgeConn.className = 'badge badge-warning';
+          badgeConn.innerText = '⚠️ Local Mode';
+          localBanner.style.display = 'block';
+        }
+      });
+
+      // Restore previous room on refresh, or create new 4-digit room
+      const savedRoom = realtime.getSavedTeacherRoom();
+      let roomCode = savedRoom || String(Math.floor(1000 + Math.random() * 9000));
+      document.getElementById('roomCodeDisplay').innerText = roomCode;
+      document.getElementById('codePrompt').innerText = roomCode;
+
+      const renderTeacherUI = (state) => {
+        if (!state) return;
+
+        document.getElementById('roomCodeDisplay').innerText = state.roomCode || roomCode;
+        document.getElementById('codePrompt').innerText = state.roomCode || roomCode;
+
+        // Status Badges
+        document.getElementById('badgeCurrentMonth').innerText = `เดือนที่ ${state.currentMonth} / ${window.MULTIPLAYER_CONFIG.totalMonths}`;
+        document.getElementById('badgeRoomStatus').innerText = `สถานะ: ${state.currentPhase}`;
+
+        // Joined teams
+        const teams = state.teams || {};
+        const teamIds = Object.keys(teams);
+        document.getElementById('joinedTeamCount').innerText = `${teamIds.length} ทีม`;
+
+        // Calculate Submission & Asset Setup Progress
+        let readyCount = 0;
+        let assetReadyCount = 0;
+        teamIds.forEach((tId) => {
+          if (teams[tId] && teams[tId].readyForRound) readyCount++;
+          if (teams[tId] && teams[tId].assetSetupComplete) assetReadyCount++;
+        });
+
+        document.getElementById('readyCount').innerText = readyCount;
+        document.getElementById('totalTeamCount').innerText = teamIds.length;
+        const pct = teamIds.length > 0 ? Math.round((readyCount / teamIds.length) * 100) : 0;
+        document.getElementById('submissionPctBadge').innerText = `${pct}% ส่งเรียบร้อย`;
+        document.getElementById('submissionProgressFill').style.width = `${pct}%`;
+
+        document.getElementById('assetReadyCount').innerText = assetReadyCount;
+        document.getElementById('assetTotalCount').innerText = teamIds.length;
+        document.getElementById('assetReadySummary').style.display =
+          state.currentPhase === 'ASSET_SETUP' ? 'block' : 'none';
+
+        // Render Lobby / Asset Setup Grid
+        const lobbyGrid = document.getElementById('lobbyTeamsGrid');
+        if (teamIds.length === 0) {
+          lobbyGrid.innerHTML = `<div style="color: var(--text-muted); font-style: italic;">ยังไม่มีทีมนิสิตเข้าร่วมห้อง...</div>`;
+        } else {
+          lobbyGrid.innerHTML = teamIds.map((tId) => {
+            const team = teams[tId];
+            const isSetupDone = !!team.assetSetupComplete;
+            const statusText = state.currentPhase === 'LOBBY'
+              ? '🟢 พร้อมในห้อง'
+              : (isSetupDone ? '✅ ตั้งสินทรัพย์แล้ว' : '⏳ กำลังตั้งสินทรัพย์');
+            const badgeCls = (state.currentPhase === 'LOBBY' || isSetupDone) ? 'badge-success' : 'badge-warning';
+            return `
+              <div class="team-status-card ${isSetupDone ? 'ready' : ''}">
+                <div style="font-weight: 700; font-size: 1rem; color: var(--text-main); word-break: break-word;">${escapeHtml(team.teamName)}</div>
+                <div style="font-size: 0.8rem; margin-top: 0.35rem;">
+                  <span class="badge ${badgeCls}">${statusText}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Render Submission Grid during MONTHLY_DECISION phase
+        const joinedGrid = document.getElementById('joinedTeamsGrid');
+        if (teamIds.length > 0) {
+          joinedGrid.innerHTML = teamIds.map((tId) => {
+            const team = teams[tId];
+            const isReady = !!team.readyForRound;
+            return `
+              <div class="team-status-card ${isReady ? 'ready' : ''}">
+                <div style="font-weight: 700; font-size: 1rem; color: var(--text-main); word-break: break-word;">${escapeHtml(team.teamName)}</div>
+                <div style="font-size: 0.8rem; margin-top: 0.35rem;">
+                  <span class="badge ${isReady ? 'badge-success' : 'badge-warning'}">
+                    ${isReady ? '🟢 ส่งคำสั่งแล้ว' : '⏳ รอส่งคำสั่ง'}
+                  </span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Phase Sections & Controls
+        const setupSection = document.getElementById('setupLobbySection');
+        const progressSection = document.getElementById('submissionProgressSection');
+        const leaderboardSection = document.getElementById('leaderboardSection');
+        const eventBanner = document.getElementById('marketEventBanner');
+        const leaderboardHeading = document.getElementById('leaderboardHeading');
+
+        const btnAdvance = document.getElementById('btnAdvancePhase');
+        const btnRun = document.getElementById('btnRunRound');
+        const btnNext = document.getElementById('btnNextMonth');
+
+        const renderLeaderboardRows = () => {
+          if (state.leaderboard && state.leaderboard.length > 0) {
+            const body = document.getElementById('leaderboardBody');
+            body.innerHTML = state.leaderboard.map((t, idx) => {
+              let rankClass = 'rank-other';
+              if (idx === 0) rankClass = 'rank-1';
+              else if (idx === 1) rankClass = 'rank-2';
+              else if (idx === 2) rankClass = 'rank-3';
+
+              return `
+                <tr>
+                  <td><span class="rank-badge ${rankClass}">${idx + 1}</span></td>
+                  <td style="font-weight: 700; color: var(--text-main);">${escapeHtml(t.teamName)}</td>
+                  <td style="color: var(--accent-teal);">฿${(t.cash || 0).toLocaleString()}</td>
+                  <td style="font-weight: 700; color: var(--asset-green);">฿${(t.netWorth || 0).toLocaleString()}</td>
+                  <td style="color: ${t.netWorthGrowth >= 0 ? 'var(--asset-green)' : 'var(--liability-red)'}; font-weight: 600;">
+                    ${t.netWorthGrowth >= 0 ? '+' : ''}฿${(t.netWorthGrowth || 0).toLocaleString()}
+                  </td>
+                  <td style="font-weight: 700; color: var(--equity-blue);">${t.roe}%</td>
+                  <td>฿${(t.revenue || 0).toLocaleString()}</td>
+                  <td style="color: ${t.netProfit >= 0 ? 'var(--asset-green)' : 'var(--liability-red)'}; font-weight: 600;">
+                    ฿${(t.netProfit || 0).toLocaleString()}
+                  </td>
+                  <td style="color: var(--liability-red);">฿${(t.debtAmount || 0).toLocaleString()}</td>
+                </tr>
+              `;
+            }).join('');
+          }
+        };
+
+        if (state.currentPhase === 'LOBBY') {
+          setupSection.style.display = 'block';
+          progressSection.style.display = 'none';
+          leaderboardSection.style.display = 'none';
+          eventBanner.style.display = 'none';
+
+          btnAdvance.style.display = 'inline-flex';
+          btnAdvance.innerText = '⚡ เริ่มเปิดรับการตั้งทุน & สินทรัพย์';
+          btnRun.style.display = 'none';
+          btnNext.style.display = 'none';
+        } else if (state.currentPhase === 'ASSET_SETUP') {
+          setupSection.style.display = 'block';
+          progressSection.style.display = 'none';
+          leaderboardSection.style.display = 'none';
+          eventBanner.style.display = 'none';
+
+          btnAdvance.style.display = 'inline-flex';
+          btnAdvance.innerText = `⚡ เริ่มเปิดรอบตัดสินใจเดือนที่ 1 (${assetReadyCount}/${teamIds.length} ทีมพร้อม)`;
+          btnRun.style.display = 'none';
+          btnNext.style.display = 'none';
+        } else if (state.currentPhase === 'MONTHLY_DECISION') {
+          setupSection.style.display = 'none';
+          progressSection.style.display = 'block';
+          leaderboardSection.style.display = 'none';
+
+          btnAdvance.style.display = 'none';
+          btnRun.style.display = 'inline-flex';
+          btnRun.innerText = `📊 ประมวลผลและเปิดเผยผลการแข่งเดือนที่ ${state.currentMonth} (${readyCount}/${teamIds.length} ทีม)`;
+          btnNext.style.display = 'none';
+
+          const event = window.MULTIPLAYER_CONFIG.marketEvents.find((e) => e.month === state.currentMonth) || window.MULTIPLAYER_CONFIG.marketEvents[0];
+          eventBanner.style.display = 'flex';
+          document.getElementById('eventTitle').innerText = `เดือนที่ ${state.currentMonth}: ${event.title}`;
+          document.getElementById('eventDesc').innerText = event.description;
+          document.getElementById('decisionPhaseTitle').innerText = `🕹️ รอบการตัดสินใจประจำเดือนที่ ${state.currentMonth}`;
+        } else if (state.currentPhase === 'ROUND_RESULT') {
+          setupSection.style.display = 'none';
+          progressSection.style.display = 'none';
+          leaderboardSection.style.display = 'block';
+          leaderboardHeading.innerHTML = `<span>🏆</span> ตารางจัดอันดับหลังจบเดือนที่ ${state.currentMonth} (Live Leaderboard)`;
+
+          btnAdvance.style.display = 'none';
+          btnRun.style.display = 'none';
+          btnNext.style.display = 'inline-flex';
+          btnNext.innerText = state.currentMonth < window.MULTIPLAYER_CONFIG.totalMonths
+            ? `➔ เปิดรอบตัดสินใจเดือนที่ ${state.currentMonth + 1}`
+            : '🏁 สรุปผลการแข่งขันรอบสุดท้าย (Final Debrief)';
+
+          renderLeaderboardRows();
+        } else if (state.currentPhase === 'FINAL_DEBRIEF') {
+          setupSection.style.display = 'none';
+          progressSection.style.display = 'none';
+          eventBanner.style.display = 'none';
+          leaderboardSection.style.display = 'block';
+          leaderboardHeading.innerHTML = `<span>🎉</span> สรุปอันดับผู้ชนะการแข่งขัน (Final Leaderboard)`;
+
+          btnAdvance.style.display = 'none';
+          btnRun.style.display = 'none';
+          btnNext.style.display = 'none';
+
+          renderLeaderboardRows();
+        }
+      };
+
+      realtime.onStateChange((state) => {
+        renderTeacherUI(state);
+      });
+
+      let roomState = await realtime.init(roomCode, 'teacher', {}, { createNew: !savedRoom });
+      renderTeacherUI(roomState);
+
+      // Button Event Listeners
+      document.getElementById('btnCreateRoom').addEventListener('click', async () => {
+        const current = realtime.getRoomState();
+        const teamCount = current && current.teams ? Object.keys(current.teams).length : 0;
+        if (teamCount > 0) {
+          const ok = confirm(`ขณะนี้มี ${teamCount} ทีมอยู่ในห้อง ${roomCode}\nต้องการสร้างห้องเรียนใหม่หรือไม่?`);
+          if (!ok) return;
+        }
+        roomCode = String(Math.floor(1000 + Math.random() * 9000));
+        document.getElementById('roomCodeDisplay').innerText = roomCode;
+        document.getElementById('codePrompt').innerText = roomCode;
+        roomState = await realtime.init(roomCode, 'teacher', {}, { createNew: true });
+        renderTeacherUI(roomState);
+      });
+
+      document.getElementById('btnRefreshCloud').addEventListener('click', async () => {
+        const latest = await realtime.forceRefresh();
+        if (latest) renderTeacherUI(latest);
+      });
+
+      document.getElementById('btnAdvancePhase').addEventListener('click', async () => {
+        const state = realtime.getRoomState();
+        if (!state) return;
+        if (state.currentPhase === 'LOBBY') {
+          await realtime.updatePhase('ASSET_SETUP');
+        } else if (state.currentPhase === 'ASSET_SETUP') {
+          await realtime.updatePhase('MONTHLY_DECISION', 1);
+        }
+      });
+
+      document.getElementById('btnRunRound').addEventListener('click', async () => {
+        const btn = document.getElementById('btnRunRound');
+        btn.disabled = true;
+        try {
+          // Fetch latest snapshot before calculating to ensure no last-second submissions are missed
+          let state = (await realtime.forceRefresh()) || realtime.getRoomState();
+          state = window.MultiplayerMarketEngine.processRound(state);
+          await realtime.saveRoundResults(state);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('btnNextMonth').addEventListener('click', async () => {
+        const state = realtime.getRoomState();
+        if (!state) return;
+        if (state.currentMonth < window.MULTIPLAYER_CONFIG.totalMonths) {
+          await realtime.updatePhase('MONTHLY_DECISION', state.currentMonth + 1);
+        } else {
+          await realtime.updatePhase('FINAL_DEBRIEF');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
