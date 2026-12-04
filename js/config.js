@@ -28,13 +28,21 @@ window.MULTIPLAYER_CONFIG = {
     ]
   },
 
-  // ต้นทุนต่อหน่วยวัตถุดิบ (COGS per unit)
-  cogsPerUnit: 15, // 15 บาท/แก้ว
+  // ฐานอุปสงค์ลูกค้าเฉลี่ยต่อทีมต่อเดือน
+  baseDemandPerTeam: 1000, // 1,000 แก้ว/ทีม/เดือน
+
+  // ต้นทุนต่อหน่วยวัตถุดิบ แยก 3 ประเภท (1 แก้ว ใช้ กาแฟ 1 + นม 1 + น้ำตาล 1)
+  ingredients: {
+    coffee: { id: 'coffee', name: 'เมล็ดกาแฟ (Coffee)', unitCost: 9, icon: '☕' },
+    milk:   { id: 'milk',   name: 'นมสด (Milk)',         unitCost: 6, icon: '🥛' },
+    sugar:  { id: 'sugar',  name: 'น้ำตาล/ไซรัป (Sugar)', unitCost: 3, icon: '🍯' }
+  },
+  cogsPerUnit: 18, // รวมต้นทุนวัตถุดิบ 9 + 6 + 3 = 18 บาท/แก้ว
 
   // ค่าใช้จ่ายคงที่ประจำเดือน (Fixed Operating Expenses)
-  baseRent: 6000, // ค่าเช่าสถานที่ 6,000 บาท/เดือน
+  baseRent: 12000, // ค่าเช่าสถานที่ 12,000 บาท/เดือน
   utilitiesBase: 1500, // ค่าน้ำค่าไฟ 1,500 บาท/เดือน
-  salaryPerStaff: 7000, // ค่าจ้างพนักงาน 7,000 บาท/คน/เดือน
+  salaryPerStaff: 10000, // ค่าจ้างพนักงาน 10,000 บาท/คน/เดือน
 
   // เหตุการณ์สุ่มรายเดือน (Monthly Market Events)
   marketEvents: [

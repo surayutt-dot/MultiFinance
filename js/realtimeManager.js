@@ -460,6 +460,15 @@ class RealtimeManager {
       return existingTeam;
     }
 
+    const defaultStock = 1000;
+    const ingCfg = window.MULTIPLAYER_CONFIG.ingredients || {
+      coffee: { unitCost: 9 },
+      milk: { unitCost: 6 },
+      sugar: { unitCost: 3 }
+    };
+    const defaultInvValue =
+      defaultStock * (ingCfg.coffee.unitCost + ingCfg.milk.unitCost + ingCfg.sugar.unitCost);
+
     const teamObj = {
       teamId: this.teamId,
       teamName: this.teamName,
@@ -470,8 +479,13 @@ class RealtimeManager {
       equipmentAsset: null,
       renovationAsset: null,
       cash: 122000,
-      inventoryUnits: 1200,
-      inventoryValue: 18000,
+      inventory: {
+        coffee: defaultStock,
+        milk: defaultStock,
+        sugar: defaultStock
+      },
+      inventoryUnits: defaultStock,
+      inventoryValue: defaultInvValue,
       initialEquity: 100000,
       retainedEarnings: 0,
       assetSetupComplete: false,
@@ -493,16 +507,29 @@ class RealtimeManager {
     return teamObj;
   }
 
-  async submitAssetSetup(equityChoiceId, debtAmount, selectedEqId, selectedRenId, initStockUnits) {
+  async submitAssetSetup(equityChoiceId, debtAmount, selectedEqId, selectedRenId, initStock) {
     const eqCatalog = window.MULTIPLAYER_CONFIG.assetCatalog.equipment;
     const renCatalog = window.MULTIPLAYER_CONFIG.assetCatalog.renovation;
+    const ingCfg = window.MULTIPLAYER_CONFIG.ingredients || {
+      coffee: { unitCost: 9 },
+      milk: { unitCost: 6 },
+      sugar: { unitCost: 3 }
+    };
 
     const eq = eqCatalog.find((e) => e.id === selectedEqId) || eqCatalog[0];
     const ren = renCatalog.find((r) => r.id === selectedRenId) || renCatalog[0];
 
+    // Support both object { coffee, milk, sugar } and legacy number
+    const coffeeUnits = typeof initStock === 'object' ? Math.max(0, parseInt(initStock.coffee) || 0) : Math.max(0, parseInt(initStock) || 1000);
+    const milkUnits   = typeof initStock === 'object' ? Math.max(0, parseInt(initStock.milk) || 0)   : coffeeUnits;
+    const sugarUnits  = typeof initStock === 'object' ? Math.max(0, parseInt(initStock.sugar) || 0)  : coffeeUnits;
+
     const eqPrice = eq.price;
     const renPrice = ren.price;
-    const inventoryCost = initStockUnits * window.MULTIPLAYER_CONFIG.cogsPerUnit;
+    const inventoryCost =
+      (coffeeUnits * ingCfg.coffee.unitCost) +
+      (milkUnits * ingCfg.milk.unitCost) +
+      (sugarUnits * ingCfg.sugar.unitCost);
 
     const equityConfig =
       window.MULTIPLAYER_CONFIG.equityOptions.find((e) => e.id === equityChoiceId) ||
@@ -511,7 +538,7 @@ class RealtimeManager {
 
     const totalSpent = eqPrice + renPrice + inventoryCost;
     if (totalSpent > initialCash) {
-      return { success: false, message: 'เงินสดไม่เพียงพอสำหรับการซื้อสินทรัพย์เหล่านี้' };
+      return { success: false, message: 'เงินสดไม่เพียงพอสำหรับการซื้อสินทรัพย์และวัตถุดิบเหล่านี้' };
     }
 
     const teamUpdates = {
@@ -523,7 +550,12 @@ class RealtimeManager {
       renovationAsset: ren,
       fixedAssetsCost: eqPrice + renPrice,
       cash: initialCash - totalSpent,
-      inventoryUnits: initStockUnits,
+      inventory: {
+        coffee: coffeeUnits,
+        milk: milkUnits,
+        sugar: sugarUnits
+      },
+      inventoryUnits: Math.min(coffeeUnits, milkUnits, sugarUnits),
       inventoryValue: inventoryCost,
       initialEquity: equityConfig.amount,
       retainedEarnings: 0,
