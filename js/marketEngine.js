@@ -43,9 +43,17 @@ class MultiplayerMarketEngine {
       let strategyAdvantage = 1.0;
       if (price <= 55) {
         strategyAdvantage = 1.18; // Mass Market volume bonus for affordable prices
+      } else if (price <= 80) {
+        if (fixedAssetCost >= 120000) {
+          strategyAdvantage = 1.08; // Premium store appeal at mid-high price
+        } else if (fixedAssetCost >= 80000) {
+          strategyAdvantage = 1.05; // Modern store appeal at mid-high price
+        }
       } else if (price > 80) {
-        if (fixedAssetCost < 120000) {
-          strategyAdvantage = Math.max(0.35, 1.0 - ((price - 80) / 120) * 0.65); // Basic setup price penalty
+        if (fixedAssetCost < 80000) {
+          strategyAdvantage = Math.max(0.35, 1.0 - ((price - 80) / 120) * 0.65); // Budget setup price penalty
+        } else if (fixedAssetCost < 120000) {
+          strategyAdvantage = Math.max(0.65, 1.0 - ((price - 80) / 160) * 0.35); // Mid setup mild penalty above 80
         } else {
           strategyAdvantage = 1.25; // Premium setup bonus
         }
@@ -356,6 +364,11 @@ class MultiplayerMarketEngine {
     }
 
     // --- Weaknesses ---
+    if (m.capacityShortage > 0) {
+      weaknesses.push(`กำลังผลิตเครื่องชงไม่พอ: พลาดออเดอร์ไป ${m.capacityShortage.toLocaleString()} แก้ว เพราะเครื่องชงผลิตเต็มเพดานแล้ว`);
+      tips.push(`เนื่องจากกำลังผลิตเครื่องชงเต็มเพดาน ลองปรับราคาขายขึ้นเล็กน้อยเพื่อเพิ่มกำไรต่อแก้วแทนการเน้นปริมาณ`);
+    }
+
     if (m.inventoryShortage > 0) {
       const lostRev = m.inventoryShortage * m.price;
       const missingText = m.bottleneckIngredients.length > 0 ? m.bottleneckIngredients.join(', ') : 'วัตถุดิบ';

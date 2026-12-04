@@ -99,10 +99,10 @@
   <!-- Firebase SDK (v10 Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="js/firebaseConfig.js?v=2"></script>
-  <script src="js/config.js?v=2"></script>
-  <script src="js/realtimeManager.js?v=2"></script>
-  <script src="js/marketEngine.js?v=2"></script>
+  <script src="js/firebaseConfig.js?v=3"></script>
+  <script src="js/config.js?v=3"></script>
+  <script src="js/realtimeManager.js?v=3"></script>
+  <script src="js/marketEngine.js?v=3"></script>
   <script>
     const escapeHtml = (str) =>
       String(str || '').replace(/[&<>"']/g, (m) => ({
@@ -314,7 +314,7 @@
 
             <div style="margin-bottom: 1.5rem;">
               <h3 style="font-size: 1.1rem; color: var(--asset-green); margin-bottom: 0.75rem;">3. เลือกเครื่องชงกาแฟ (Equipment Asset)</h3>
-              <div class="grid-2">
+              <div class="grid-3">
                 ${window.MULTIPLAYER_CONFIG.assetCatalog.equipment.map((eq, i) => `
                   <div class="option-card ${i === 0 ? 'selected' : ''}" data-eq-asset="${eq.id}">
                     <div class="option-title">${eq.name}</div>
@@ -327,7 +327,7 @@
 
             <div style="margin-bottom: 1.5rem;">
               <h3 style="font-size: 1.1rem; color: var(--asset-green); margin-bottom: 0.75rem;">4. เลือกสไตล์ตกแต่งร้าน (Renovation Asset)</h3>
-              <div class="grid-2">
+              <div class="grid-3">
                 ${window.MULTIPLAYER_CONFIG.assetCatalog.renovation.map((ren, i) => `
                   <div class="option-card ${i === 0 ? 'selected' : ''}" data-ren-asset="${ren.id}">
                     <div class="option-title">${ren.name}</div>

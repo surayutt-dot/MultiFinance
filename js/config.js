@@ -16,15 +16,17 @@ window.MULTIPLAYER_CONFIG = {
     { id: 'high', name: 'ทุนส่วนตัวขนาดใหญ่', amount: 300000, description: 'ใช้ทุนตัวเองเป็นหลัก ไม่ต้องพึ่งพาเงินกู้มากนัก' }
   ],
 
-  // สินค้าถาวร (Fixed Assets)
+  // สินค้าถาวร (Fixed Assets) - 3 ระดับ (ประหยัด / กลาง / พรีเมียม)
   assetCatalog: {
     equipment: [
-      { id: 'eq_basic', name: 'ชุดอุปกรณ์ชงกาแฟมาตรฐาน', price: 35000, capacity: 2000, depLifeMonths: 24, description: 'กำลังผลิต 2,000 แก้ว/เดือน (ค่าเสื่อม 1,458 บาท/เดือน)' },
-      { id: 'eq_pro', name: 'เครื่องชงกาแฟอิตาลีระดับมืออาชีพ', price: 80000, capacity: 3500, depLifeMonths: 36, description: 'กำลังผลิต 3,500 แก้ว/เดือน ชงเร็ว (ค่าเสื่อม 2,222 บาท/เดือน)' }
+      { id: 'eq_basic', name: 'ชุดชงกาแฟมาตรฐาน (S)', price: 25000, capacity: 1000, depLifeMonths: 24, description: 'กำลังผลิต 1,000 แก้ว/เดือน เน้นประหยัดงบ (ค่าเสื่อม ฿1,042/เดือน)' },
+      { id: 'eq_mid',   name: 'เครื่องชงกึ่งอัตโนมัติ (M)', price: 55000, capacity: 1600, depLifeMonths: 36, description: 'กำลังผลิต 1,600 แก้ว/เดือน สมดุลความเร็วและงบ (ค่าเสื่อม ฿1,528/เดือน)' },
+      { id: 'eq_pro',   name: 'เครื่องชงอิตาลีระดับโปร (L)', price: 90000, capacity: 2500, depLifeMonths: 36, description: 'กำลังผลิต 2,500 แก้ว/เดือน ชงไวรองรับออเดอร์ล้น (ค่าเสื่อม ฿2,500/เดือน)' }
     ],
     renovation: [
-      { id: 'ren_minimal', name: 'ตกแต่งร้านแบบมินิมอลเรียบง่าย', price: 25000, depLifeMonths: 24, description: 'บรรยากาศสะอาดตา ดูดีสไตล์มินิมอล' },
-      { id: 'ren_premium', name: 'ตกแต่งร้านสไตล์คาเฟ่หรูหรามุมถ่ายรูปเยอะ', price: 65000, depLifeMonths: 36, description: 'ดึงดูดลูกค้าสายโซเชียล มีมุมถ่ายรูปยอดนิยม' }
+      { id: 'ren_minimal', name: 'คีออสก์/มินิมอลประหยัด (S)', price: 20000, depLifeMonths: 24, description: 'เรียบง่าย ต้นทุนต่ำ เหลือเงินสดหมุนเวียนเยอะ (ค่าเสื่อม ฿833/เดือน)' },
+      { id: 'ren_modern',  name: 'คาเฟ่โมเดิร์นอบอุ่น (M)', price: 45000, depLifeMonths: 36, description: 'บรรยากาศน่านั่ง ดึงดูดลูกค้าช่วงราคากลางได้ดี (ค่าเสื่อม ฿1,250/เดือน)' },
+      { id: 'ren_premium', name: 'คาเฟ่หรูหราสายถ่ายรูป (L)', price: 75000, depLifeMonths: 36, description: 'หรูหรามุมถ่ายรูปเยอะ ตั้งราคาพรีเมียมได้สูง (ค่าเสื่อม ฿2,083/เดือน)' }
     ]
   },
 
