@@ -338,10 +338,28 @@
               </div>
             </div>
 
-            <div class="form-group" style="max-width: 450px; margin-bottom: 2rem;">
-              <label for="initStockInput">5. สั่งซื้อวัตถุดิบสต็อกเริ่มต้น (แก้ว):</label>
-              <input type="number" id="initStockInput" class="form-control" value="1200" min="500" max="4000" step="100">
-              <span style="font-size: 0.85rem; color: var(--text-muted);">ต้นทุนวัตถุดิบ ฿15/แก้ว</span>
+            <div style="margin-bottom: 2rem;">
+              <h3 style="font-size: 1.1rem; color: var(--accent-teal); margin-bottom: 0.5rem;">5. สั่งซื้อวัตถุดิบสต็อกเริ่มต้น (แยก 3 ประเภท — 1 แก้วใช้ กาแฟ 1 + นม 1 + น้ำตาล 1)</h3>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+                ต้นทุนรวม ฿18/แก้ว (☕ กาแฟ ฿9 + 🥛 นม ฿6 + 🍯 น้ำตาล ฿3) — หากวัตถุดิบใดหมดก่อนจะชงขายต่อไม่ได้!
+              </p>
+              <div class="grid-3">
+                <div class="form-group">
+                  <label for="initCoffeeInput">☕ เมล็ดกาแฟ (฿9/แก้ว):</label>
+                  <input type="number" id="initCoffeeInput" class="form-control" value="1000" min="0" max="4000" step="100">
+                </div>
+                <div class="form-group">
+                  <label for="initMilkInput">🥛 นมสด (฿6/แก้ว):</label>
+                  <input type="number" id="initMilkInput" class="form-control" value="1000" min="0" max="4000" step="100">
+                </div>
+                <div class="form-group">
+                  <label for="initSugarInput">🍯 น้ำตาล/ไซรัป (฿3/แก้ว):</label>
+                  <input type="number" id="initSugarInput" class="form-control" value="1000" min="0" max="4000" step="100">
+                </div>
+              </div>
+              <div id="initStockSummary" style="background: rgba(20, 184, 166, 0.1); border: 1px solid var(--accent-teal); border-radius: var(--radius-md); padding: 0.75rem 1rem; font-size: 0.9rem; margin-top: 0.5rem;">
+                รวมค่าวัตถุดิบเริ่มต้น: <strong>฿18,000</strong> | ชงขายได้สูงสุด: <strong>1,000 แก้ว</strong>
+              </div>
             </div>
 
             <button id="btnSubmitAssetSetup" class="btn btn-primary btn-lg">
@@ -353,6 +371,20 @@
         let selectedEqChoice = 'low';
         let selectedEqAsset = 'eq_basic';
         let selectedRenAsset = 'ren_minimal';
+
+        const updateInitStockSummary = () => {
+          const c = Math.max(0, parseInt(document.getElementById('initCoffeeInput').value) || 0);
+          const m = Math.max(0, parseInt(document.getElementById('initMilkInput').value) || 0);
+          const s = Math.max(0, parseInt(document.getElementById('initSugarInput').value) || 0);
+          const ing = window.MULTIPLAYER_CONFIG.ingredients;
+          const cost = c * ing.coffee.unitCost + m * ing.milk.unitCost + s * ing.sugar.unitCost;
+          const brewable = Math.min(c, m, s);
+          document.getElementById('initStockSummary').innerHTML =
+            `รวมค่าวัตถุดิบเริ่มต้น: <strong>฿${cost.toLocaleString()}</strong> | ชงขายได้สูงสุด: <strong>${brewable.toLocaleString()} แก้ว</strong>`;
+        };
+        ['initCoffeeInput', 'initMilkInput', 'initSugarInput'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', updateInitStockSummary);
+        });
 
         document.querySelectorAll('[data-eq-choice]').forEach((el) => {
           el.addEventListener('click', () => {
@@ -381,7 +413,11 @@
         document.getElementById('btnSubmitAssetSetup').addEventListener('click', async () => {
           const btn = document.getElementById('btnSubmitAssetSetup');
           const debtAmount = Math.max(0, parseInt(document.getElementById('debtInput').value) || 0);
-          const initStockUnits = Math.max(500, parseInt(document.getElementById('initStockInput').value) || 1200);
+          const initStock = {
+            coffee: Math.max(0, parseInt(document.getElementById('initCoffeeInput').value) || 0),
+            milk: Math.max(0, parseInt(document.getElementById('initMilkInput').value) || 0),
+            sugar: Math.max(0, parseInt(document.getElementById('initSugarInput').value) || 0)
+          };
 
           btn.disabled = true;
           btn.innerText = '⏳ กำลังบันทึก...';
@@ -391,7 +427,7 @@
               debtAmount,
               selectedEqAsset,
               selectedRenAsset,
-              initStockUnits
+              initStock
             );
             if (!res || !res.success) {
               alert(res ? res.message : 'เกิดข้อผิดพลาดในการบันทึกทุน');
@@ -410,12 +446,20 @@
         const month = state.currentMonth;
         const team = state.teams ? state.teams[realtime.teamId] : null;
         const event = window.MULTIPLAYER_CONFIG.marketEvents.find((e) => e.month === month) || window.MULTIPLAYER_CONFIG.marketEvents[0];
+        const inv = (team && team.inventory) ? team.inventory : {
+          coffee: team ? (team.inventoryUnits || 0) : 0,
+          milk: team ? (team.inventoryUnits || 0) : 0,
+          sugar: team ? (team.inventoryUnits || 0) : 0
+        };
+        const suggestCoffee = Math.max(0, 1000 - (inv.coffee || 0));
+        const suggestMilk   = Math.max(0, 1000 - (inv.milk || 0));
+        const suggestSugar  = Math.max(0, 1000 - (inv.sugar || 0));
 
         dynamicContent.innerHTML = `
           <div class="phase-card">
             <div class="phase-header">
               <h2><span>🕹️</span> วางแผนดำเนินงานแข่งขันประจำเดือนที่ ${month} / ${window.MULTIPLAYER_CONFIG.totalMonths}</h2>
-              <p>ตั้งราคาแข่งกับทีมเพื่อนๆ ในห้องเรียน งบการตลาด การจ้างพนักงาน และเติมสต็อกวัตถุดิบ</p>
+              <p>ตั้งราคาแข่งกับทีมเพื่อนๆ ในห้องเรียน งบการตลาด พนักงาน และวางแผนสั่งสต็อก กาแฟ/นม/น้ำตาล</p>
             </div>
 
             <div class="event-banner">
@@ -432,8 +476,8 @@
 
                 <div class="form-group">
                   <label for="priceInput">1. ตั้งราคาขายต่อแก้ว (บาท):</label>
-                  <input type="number" id="priceInput" class="form-control" value="45" min="10" max="200">
-                  <span style="font-size: 0.85rem; color: var(--text-muted);">ราคาเฉลี่ยตลาด 35 - 75 บาท</span>
+                  <input type="number" id="priceInput" class="form-control" value="55" min="10" max="200">
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">ต้นทุนวัตถุดิบรวม ฿18/แก้ว | ค่าเช่าร้าน ฿12,000/เดือน</span>
                 </div>
 
                 <div class="form-group">
@@ -445,27 +489,43 @@
                 <div class="form-group">
                   <label for="staffInput">3. จำนวนพนักงานประจำร้าน (คน):</label>
                   <input type="number" id="staffInput" class="form-control" value="1" min="0" max="5">
-                  <span style="font-size: 0.85rem; color: var(--text-muted);">ค่าจ้าง ฿7,000/คน/เดือน (เลือก 0 คน หากเจ้าของทำเอง)</span>
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">ค่าจ้าง ฿10,000/คน/เดือน (เลือก 0 คน หากเจ้าของทำเอง)</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="repayDebtInput">4. ชำระคืนเงินต้นเงินกู้ (บาท - Optional):</label>
+                  <input type="number" id="repayDebtInput" class="form-control" value="0" min="0" max="${team ? team.debtAmount : 0}" step="5000">
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">
+                    ยอดหนี้คงเหลือ ฿${team ? (team.debtAmount || 0).toLocaleString() : 0} (ดอกเบี้ย 1.5%/เดือน)
+                  </span>
                 </div>
               </div>
 
               <div>
-                <h3 style="font-size: 1.1rem; margin-bottom: 1rem;">📦 การสั่งสต็อกวัตถุดิบ & ลดหนี้</h3>
+                <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">📦 สั่งซื้อสต็อกวัตถุดิบเพิ่ม (แยก 3 รายการ)</h3>
+                <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 1rem;">
+                  1 แก้วใช้ กาแฟ 1 + นม 1 + น้ำตาล 1 (ใส่ 0 ได้หากสต็อกเดิมยังเหลือเยอะ)
+                </p>
 
                 <div class="form-group">
-                  <label for="newStockInput">4. สั่งซื้อวัตถุดิบเพิ่มประจำเดือน (แก้ว):</label>
-                  <input type="number" id="newStockInput" class="form-control" value="1000" min="0" max="4000" step="100">
-                  <span style="font-size: 0.85rem; color: var(--text-muted);">
-                    ปัจจุบันมีสต็อกเหลือ ${team ? team.inventoryUnits : 0} แก้ว (ต้นทุน ฿15/แก้ว)
-                  </span>
+                  <label for="buyCoffeeInput">☕ สั่งเมล็ดกาแฟเพิ่ม (฿9/แก้ว):</label>
+                  <input type="number" id="buyCoffeeInput" class="form-control" value="${suggestCoffee}" min="0" max="4000" step="100">
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">สต็อกเดิมเหลือ: <strong>${(inv.coffee || 0).toLocaleString()}</strong> แก้ว</span>
                 </div>
 
                 <div class="form-group">
-                  <label for="repayDebtInput">5. ชำระคืนเงินต้นเงินกู้ (บาท - Optional):</label>
-                  <input type="number" id="repayDebtInput" class="form-control" value="0" min="0" max="${team ? team.debtAmount : 0}" step="5000">
-                  <span style="font-size: 0.85rem; color: var(--text-muted);">
-                    ยอดหนี้คงเหลือ ฿${team ? (team.debtAmount || 0).toLocaleString() : 0}
-                  </span>
+                  <label for="buyMilkInput">🥛 สั่งนมสดเพิ่ม (฿6/แก้ว):</label>
+                  <input type="number" id="buyMilkInput" class="form-control" value="${suggestMilk}" min="0" max="4000" step="100">
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">สต็อกเดิมเหลือ: <strong>${(inv.milk || 0).toLocaleString()}</strong> แก้ว</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="buySugarInput">🍯 สั่งน้ำตาล/ไซรัปเพิ่ม (฿3/แก้ว):</label>
+                  <input type="number" id="buySugarInput" class="form-control" value="${suggestSugar}" min="0" max="4000" step="100">
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">สต็อกเดิมเหลือ: <strong>${(inv.sugar || 0).toLocaleString()}</strong> แก้ว</span>
+                </div>
+
+                <div id="monthlyStockSummary" style="background: rgba(20, 184, 166, 0.1); border: 1px solid var(--accent-teal); border-radius: var(--radius-md); padding: 0.75rem 1rem; font-size: 0.88rem;">
                 </div>
               </div>
             </div>
@@ -476,18 +536,40 @@
           </div>
         `;
 
+        const updateMonthlyStockSummary = () => {
+          const bc = Math.max(0, parseInt(document.getElementById('buyCoffeeInput').value) || 0);
+          const bm = Math.max(0, parseInt(document.getElementById('buyMilkInput').value) || 0);
+          const bs = Math.max(0, parseInt(document.getElementById('buySugarInput').value) || 0);
+          const ing = window.MULTIPLAYER_CONFIG.ingredients;
+          const cost = bc * ing.coffee.unitCost + bm * ing.milk.unitCost + bs * ing.sugar.unitCost;
+          const totalC = (inv.coffee || 0) + bc;
+          const totalM = (inv.milk || 0) + bm;
+          const totalS = (inv.sugar || 0) + bs;
+          const maxBrew = Math.min(totalC, totalM, totalS);
+          document.getElementById('monthlyStockSummary').innerHTML =
+            `ค่าสั่งซื้อรอบนี้: <strong>฿${cost.toLocaleString()}</strong><br>` +
+            `สต็อกรวมพร้อมชงสูงสุด: <strong style="color: var(--asset-green);">${maxBrew.toLocaleString()} แก้ว</strong> ` +
+            `<span style="color: var(--text-muted);">(☕${totalC} / 🥛${totalM} / 🍯${totalS})</span>`;
+        };
+        updateMonthlyStockSummary();
+        ['buyCoffeeInput', 'buyMilkInput', 'buySugarInput'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', updateMonthlyStockSummary);
+        });
+
         document.getElementById('btnSubmitDecision').addEventListener('click', async () => {
           const btn = document.getElementById('btnSubmitDecision');
-          const price = Math.min(200, Math.max(10, parseInt(document.getElementById('priceInput').value) || 45));
+          const price = Math.min(200, Math.max(10, parseInt(document.getElementById('priceInput').value) || 55));
           const marketingBudget = Math.max(0, parseInt(document.getElementById('mktInput').value) || 0);
           const staffCount = Math.max(0, parseInt(document.getElementById('staffInput').value) || 0);
-          const newInventoryUnits = Math.max(0, parseInt(document.getElementById('newStockInput').value) || 0);
+          const buyCoffee = Math.max(0, parseInt(document.getElementById('buyCoffeeInput').value) || 0);
+          const buyMilk   = Math.max(0, parseInt(document.getElementById('buyMilkInput').value) || 0);
+          const buySugar  = Math.max(0, parseInt(document.getElementById('buySugarInput').value) || 0);
           const debtRepayment = Math.max(0, parseInt(document.getElementById('repayDebtInput').value) || 0);
 
           btn.disabled = true;
           btn.innerText = '⏳ กำลังส่งคำสั่ง...';
           try {
-            const decisions = { price, marketingBudget, staffCount, newInventoryUnits, debtRepayment };
+            const decisions = { price, marketingBudget, staffCount, buyCoffee, buyMilk, buySugar, debtRepayment };
             await realtime.submitMonthlyDecision(month, decisions);
           } catch (err) {
             alert('ส่งคำสั่งไม่สำเร็จ กรุณากดลองใหม่อีกครั้ง');
@@ -509,12 +591,40 @@
 
         const is = teamReport.incomeStatement;
         const bs = teamReport.balanceSheet;
+        const analysis = teamReport.analysis || { strengths: [], weaknesses: [], tip: '' };
+        const inv = bs.inventory || { coffee: bs.inventoryUnits, milk: bs.inventoryUnits, sugar: bs.inventoryUnits };
 
         dynamicContent.innerHTML = `
           <div class="phase-card">
             <div class="phase-header">
-              <h2><span>📊</span> สรุปงบการเงินประจำเดือนที่ ${month} (End of Round Report)</h2>
-              <p>ผลการดำเนินงานเปรียบเทียบและการตัดงบการเงินของทีม ${escapeHtml(teamReport.teamName)}</p>
+              <h2><span>📊</span> สรุปงบการเงิน & วิเคราะห์ทีม ประจำเดือนที่ ${month}</h2>
+              <p>ผลการดำเนินงานของทีม <strong>${escapeHtml(teamReport.teamName)}</strong> | ออเดอร์ลูกค้า ${teamReport.demand.toLocaleString()} แก้ว (ขายจริง ${teamReport.cupsSold.toLocaleString()} แก้ว | ส่วนแบ่งตลาด ${teamReport.marketShare}%)</p>
+            </div>
+
+            <!-- Team Strengths & Weaknesses Diagnostic Card -->
+            <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.15rem; margin-bottom: 1.5rem;">
+              <h3 style="font-size: 1.1rem; color: var(--accent-teal); margin-bottom: 0.85rem;">
+                🔍 วิเคราะห์จุดแข็ง & จุดอ่อนของทีม (เดือนที่ ${month})
+              </h3>
+              <div class="grid-2" style="gap: 1rem; margin-bottom: 0.9rem;">
+                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+                  <div style="font-weight: 700; color: var(--asset-green); margin-bottom: 0.45rem;">✅ จุดแข็ง (Strengths)</div>
+                  <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.88rem; color: var(--text-main); line-height: 1.55;">
+                    ${(analysis.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('')}
+                  </ul>
+                </div>
+                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.45); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+                  <div style="font-weight: 700; color: var(--liability-red); margin-bottom: 0.45rem;">⚠️ จุดอ่อน / ข้อควรระวัง (Weaknesses)</div>
+                  <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.88rem; color: var(--text-main); line-height: 1.55;">
+                    ${(analysis.weaknesses || []).map((w) => `<li>${escapeHtml(w)}</li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+              ${analysis.tip ? `
+                <div style="background: rgba(99, 102, 241, 0.12); border-left: 4px solid var(--primary); padding: 0.65rem 0.9rem; border-radius: 6px; font-size: 0.88rem; color: var(--text-main);">
+                  <strong>💡 คำแนะนำรอบถัดไป:</strong> ${escapeHtml(analysis.tip)}
+                </div>
+              ` : ''}
             </div>
 
             <div class="statement-container">
@@ -526,10 +636,10 @@
               </div>
 
               <div class="line-item"><span>รายได้จากการขาย (${teamReport.cupsSold.toLocaleString()} แก้ว):</span><strong>฿${is.revenue.toLocaleString()}</strong></div>
-              <div class="line-item"><span>ต้นทุนขายวัตถุดิบ (COGS ฿15/แก้ว):</span><span style="color: var(--liability-red);">-฿${is.cogs.toLocaleString()}</span></div>
+              <div class="line-item"><span>ต้นทุนขายวัตถุดิบ (COGS ฿18/แก้ว: กาแฟ 9 + นม 6 + น้ำตาล 3):</span><span style="color: var(--liability-red);">-฿${is.cogs.toLocaleString()}</span></div>
               <div class="line-item subtotal"><span>กำไรขั้นต้น (Gross Profit):</span><strong style="color: var(--asset-green);">฿${is.grossProfit.toLocaleString()}</strong></div>
 
-              <div class="line-item"><span>ค่าเช่าร้าน + ค่าจ้าง + ค่าน้ำไฟ + การตลาด:</span><span style="color: var(--liability-red);">-฿${is.operatingExpenses.totalOpEx.toLocaleString()}</span></div>
+              <div class="line-item"><span>ค่าเช่าร้าน (฿${is.operatingExpenses.rent.toLocaleString()}) + ค่าจ้าง (฿${is.operatingExpenses.staffSalary.toLocaleString()}) + น้ำไฟ/การตลาด:</span><span style="color: var(--liability-red);">-฿${is.operatingExpenses.totalOpEx.toLocaleString()}</span></div>
               <div class="line-item"><span>ค่าเสื่อมราคาเครื่องจักรและร้าน:</span><span style="color: var(--liability-red);">-฿${is.depreciation.toLocaleString()}</span></div>
               <div class="line-item"><span>ดอกเบี้ยจ่ายเงินกู้ธนาคาร (1.5%):</span><span style="color: var(--liability-red);">-฿${is.interestExpense.toLocaleString()}</span></div>
 
@@ -571,8 +681,11 @@
                     <span style="font-weight: 600; color: var(--asset-green);">฿${bs.cash.toLocaleString()}</span>
                   </div>
                   <div class="line-item">
-                    <span>• สต็อกวัตถุดิบ (${bs.inventoryUnits} แก้ว)</span>
+                    <span>• สต็อกวัตถุดิบคงเหลือ (ชงได้ ${bs.inventoryUnits.toLocaleString()} แก้ว)</span>
                     <span>฿${bs.inventoryValue.toLocaleString()}</span>
+                  </div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); padding: 0 0 0.45rem 0.9rem;">
+                    ☕ กาแฟ ${(inv.coffee || 0).toLocaleString()} | 🥛 นม ${(inv.milk || 0).toLocaleString()} | 🍯 น้ำตาล ${(inv.sugar || 0).toLocaleString()}
                   </div>
                   <div class="line-item subtotal">
                     <span>รวมสินทรัพย์หมุนเวียน</span>
